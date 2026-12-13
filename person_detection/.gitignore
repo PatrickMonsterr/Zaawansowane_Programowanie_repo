@@ -1,0 +1,6 @@
+uploads/
+tasks/
+output/
+__pycache__/
+vtest.avi
+images/*.jpg
