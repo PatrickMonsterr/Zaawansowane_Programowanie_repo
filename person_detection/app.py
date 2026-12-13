@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 import uuid
 
 import pika
@@ -9,17 +10,38 @@ from common import QUEUE, UPLOAD_DIR, get_channel, load_task, save_task
 
 app = Flask(__name__)
 
+# Jedno wspolne polaczenie z RabbitMQ dla calego API (zamiast nowego
+# przy kazdym zapytaniu). Polaczenie pika nie jest bezpieczne dla watkow,
+# wiec dostep chroni blokada.
+_lock = threading.Lock()
+_conn = None
+_channel = None
+
+
+def publish(body):
+    global _conn, _channel
+    with _lock:
+        for attempt in range(2):
+            try:
+                if _channel is None or _channel.is_closed:
+                    _conn, _channel = get_channel()
+                _channel.basic_publish(
+                    exchange="",
+                    routing_key=QUEUE,
+                    body=body,
+                    properties=pika.BasicProperties(delivery_mode=2))
+                return
+            except pika.exceptions.AMQPError:
+                # polaczenie zerwane (np. restart RabbitMQ) - polacz ponownie
+                _conn = _channel = None
+                if attempt:
+                    raise
+
 
 def enqueue(kind, source):
     task_id = str(uuid.uuid4())
     save_task(task_id, {"id": task_id, "status": "queued"})
-    conn, channel = get_channel()
-    channel.basic_publish(
-        exchange="",
-        routing_key=QUEUE,
-        body=json.dumps({"id": task_id, "type": kind, "source": source}),
-        properties=pika.BasicProperties(delivery_mode=2))
-    conn.close()
+    publish(json.dumps({"id": task_id, "type": kind, "source": source}))
     return jsonify({"task_id": task_id}), 202
 
 

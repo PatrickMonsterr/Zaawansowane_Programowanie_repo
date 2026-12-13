@@ -39,7 +39,22 @@ def handle(channel, method, properties, body):
         result = {"id": task_id, "status": "error", "error": str(e)}
     save_task(task_id, result)
     channel.basic_ack(delivery_tag=method.delivery_tag)
-    print(f"[{os.getpid()}] {task_id}: {result['status']}", flush=True)
+    name = os.path.basename(task["source"].split("?")[0]) or task["source"]
+    if result["status"] == "done":
+        info = f"{result['people']} {people_word(result['people'])}"
+    else:
+        info = f"blad: {result['error']}"
+    print(f"[{os.getpid()}] {name} -> {info} ({result['status']}, "
+          f"id {task_id[:8]})", flush=True)
+
+
+def people_word(n):
+    """Polska odmiana: 1 osoba, 2-4 osoby, 5+ osob."""
+    if n == 1:
+        return "osoba"
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return "osoby"
+    return "osob"
 
 
 def run():
