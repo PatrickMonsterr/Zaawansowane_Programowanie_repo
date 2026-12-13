@@ -218,22 +218,3 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
-
-# ============================================================================
-# person_counter — liczenie osób (API + RabbitMQ)
-# ============================================================================
-# Runtime state / results (generated at runtime — do not commit)
-person_counter/state/
-person_counter/output/
-person_counter/uploads/
-person_counter/queue_local/
-
-# Demo images downloaded by enqueue_demo.py (do not commit)
-person_counter/samples/*.jpg
-
-# DNN model files (large, downloaded by download_model.py — do not commit)
-person_counter/models/
-
-# Python bytecode
-person_counter/__pycache__/
-*.py[codz]
