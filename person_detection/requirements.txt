@@ -1,4 +1,6 @@
-flask
+fastapi
+uvicorn
+python-multipart
 pika
 opencv-python>=4.8,<5
 numpy

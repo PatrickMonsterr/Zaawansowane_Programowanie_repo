@@ -10,6 +10,7 @@ Najlepiej wykrywa cale sylwetki stojacych osob (np. przechodniow).
 pip install -r requirements.txt
 docker compose up -d          # RabbitMQ + dashboard
 python app.py                 # API na http://localhost:5000
+                              # dokumentacja: http://localhost:5000/docs
 python worker.py 8            # 8 konsumerow rownolegle
 ```
 

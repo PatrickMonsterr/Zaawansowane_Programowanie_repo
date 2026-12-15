@@ -4,11 +4,13 @@ import threading
 import uuid
 
 import pika
-from flask import Flask, jsonify, request
+import uvicorn
+from fastapi import FastAPI, File, HTTPException, UploadFile
 
 from common import QUEUE, UPLOAD_DIR, get_channel, load_task, save_task
 
-app = Flask(__name__)
+app = FastAPI(title="Liczenie osob na zdjeciu")
+
 
 # Jedno wspolne polaczenie z RabbitMQ dla calego API (zamiast nowego
 # przy kazdym zapytaniu). Polaczenie pika nie jest bezpieczne dla watkow,
@@ -42,46 +44,40 @@ def enqueue(kind, source):
     task_id = str(uuid.uuid4())
     save_task(task_id, {"id": task_id, "status": "queued"})
     publish(json.dumps({"id": task_id, "type": kind, "source": source}))
-    return jsonify({"task_id": task_id}), 202
+    return {"task_id": task_id}
 
 
-@app.get("/detect/local")
-def detect_local():
-    """Zdjecie z dysku, np. /detect/local?path=images/1.jpg"""
-    path = request.args.get("path")
-    if not path or not os.path.isfile(path):
-        return jsonify({"error": "file not found"}), 400
+@app.get("/detect/local", status_code=202)
+def detect_local(path: str):
+    """Zdjecie z dysku, np. /detect/local?path=images/0000.jpg"""
+    if not os.path.isfile(path):
+        raise HTTPException(400, "file not found")
     return enqueue("path", os.path.abspath(path))
 
 
-@app.get("/detect/url")
-def detect_url():
+@app.get("/detect/url", status_code=202)
+def detect_url(url: str):
     """Zdjecie z Internetu, np. /detect/url?url=https://..."""
-    url = request.args.get("url")
-    if not url:
-        return jsonify({"error": "missing url"}), 400
     return enqueue("url", url)
 
 
-@app.post("/detect/upload")
-def detect_upload():
+@app.post("/detect/upload", status_code=202)
+def detect_upload(file: UploadFile = File(...)):
     """Przeslanie zdjecia w polu formularza 'file'."""
-    file = request.files.get("file")
-    if file is None:
-        return jsonify({"error": "missing file"}), 400
-    ext = os.path.splitext(file.filename)[1] or ".jpg"
+    ext = os.path.splitext(file.filename or "")[1] or ".jpg"
     path = os.path.join(UPLOAD_DIR, str(uuid.uuid4()) + ext)
-    file.save(path)
+    with open(path, "wb") as f:
+        f.write(file.file.read())
     return enqueue("path", path)
 
 
-@app.get("/tasks/<task_id>")
-def task_status(task_id):
+@app.get("/tasks/{task_id}")
+def task_status(task_id: str):
     task = load_task(task_id)
     if task is None:
-        return jsonify({"error": "task not found"}), 404
-    return jsonify(task)
+        raise HTTPException(404, "task not found")
+    return task
 
 
 if __name__ == "__main__":
-    app.run(port=5000, threaded=True)
+    uvicorn.run(app, host="127.0.0.1", port=5000)
