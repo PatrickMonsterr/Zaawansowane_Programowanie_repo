@@ -13,7 +13,7 @@ os.makedirs("output", exist_ok=True)
 
 def connect():
     connection = pika.BlockingConnection(
-        pika.ConnectionParameters("localhost"))
+        pika.ConnectionParameters("localhost", heartbeat=0))
     channel = connection.channel()
     channel.queue_declare(queue=QUEUE, durable=True)
     return connection, channel
